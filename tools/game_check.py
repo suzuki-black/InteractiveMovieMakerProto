@@ -47,7 +47,7 @@ def play(rom: Path, out: Path, keys, stop: int, limit: float, ram: int, tag: str
     try:
         with open(out / "stdout.txt", "w") as f:
             subprocess.run(["timeout", str(int(limit * 1.5 + 60)), "openmsx", "-setting", str(work / "s.xml"), "-machine", machine,
-                            "-carta", str(rom.resolve()), "-romtype", romtype,
+                            "-carta", str(rom.resolve()), *(["-romtype", romtype] if romtype else []),
                             "-script", str(ROOT / "tools/game_check.tcl")], env=env, cwd=work, stdout=f, stderr=subprocess.STDOUT)
     finally:
         pers = OMSX_HOME / "persistent" / machine
@@ -189,6 +189,7 @@ def main() -> int:
     ap.add_argument("--only", type=int, default=None)
     ap.add_argument("--routes", action="store_true", help="台本から作る場合(全シーンの成功と失敗)。どの台本でも使える")
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--auto-romtype", action="store_true", help="-romtype を付けず、openMSX に ROM の形式を見分けさせる")
     a = ap.parse_args()
     sc = game.load(Path(a.script))
     level = game.LEVELS.index(sc["game"]["difficulty"])
@@ -201,7 +202,8 @@ def main() -> int:
     def one(i):
         name, keys, nodes, results, lives, sec = cs[i]
         log = play(Path(a.rom), Path(a.out) / f"{a.ram}K_{i:02d}", keys, len(nodes), sec + 15 + len(nodes), a.ram,
-                   f"_{Path(a.rom).stem}{i}", a.work, romtype={"ascii8": "ASCII8", "ascii16": "ASCII16", "ascii16x": "ASCII16-X"}[sc["game"]["mapper"]])
+                   f"_{Path(a.rom).stem}{i}", a.work,
+                   romtype=None if a.auto_romtype else {"ascii8": "ASCII8", "ascii16": "ASCII16", "ascii16x": "ASCII16-X"}[sc["game"]["mapper"]])
         return i, log
     bad, sw, skips = 0, [], 0
     with ThreadPoolExecutor(a.jobs) as ex:

@@ -129,6 +129,7 @@ ROM の大きさ = バンク数 × 16KB。
 
 - ASCII16: 4000h〜7FFFh のバンクを 6000h〜67FFh への書き込みで、8000h〜BFFFh を 7000h〜77FFh への書き込みで選ぶ。
   最大 256 バンク = 4MB。
+- ASCII16X の ROM は、先頭から 10h の位置に `ASCII16X` の 8 文字を置く(仕様書がすすめる目印。`pack` と `game` が書く)。
 - ASCII16X: openMSX 22.0(romtype `ASCII16-X`)で確かめたところ、書き込んだ値がバンク番号の下位 8 ビット、
   書き込み番地の A8 がバンク番号の 8 ビット目になった(最大 512 バンク = 8MB。6F00h に 3 を書くと 259 番)。
   公開されている仕様(https://www.grauw.nl/projects/ascii-x/ascii16-x/ 。番号の上位 4 ビットを番地の A8〜A11 で渡す)とも

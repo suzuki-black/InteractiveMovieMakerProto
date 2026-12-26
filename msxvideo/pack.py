@@ -29,6 +29,8 @@ def put_player(rom: bytearray, player: bytes, mapper: str):
         if len(player) > BANK // 2:
             raise SystemExit(f"ASCII8 では再生ツールは 8KB までです({len(player)} バイト)")      # 起動時に見えるのは先頭の 8KB だけ
         rom[MAP_FLAG] = 1
+    if mapper == "ascii16x":
+        rom[0x10:0x18] = b"ASCII16X"     # 仕様書がすすめる目印。エミュレータが ROM の形式を自分で見分けられる
 
 
 def load_config(path: str | None) -> dict:

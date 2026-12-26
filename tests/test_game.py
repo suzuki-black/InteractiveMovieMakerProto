@@ -74,6 +74,7 @@ class GameTest(unittest.TestCase):
                                out=str(TMP / "g.rom"), difficulty="hard")
         game.run(a)
         rom = (TMP / "g.rom").read_bytes()
+        self.assertEqual(rom[0x10:0x18], b"ASCII16X")                                  # ROM の形式の目印
         t = rom[16384:32768]
         self.assertEqual(t[:4], b"MSXG")
         ver, mode, first, nn, nc, lives, over, diff, o1, o2, o3, o4, np_, _ = struct.unpack_from("<8B4H2B", t, 4)
