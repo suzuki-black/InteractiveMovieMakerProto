@@ -17,6 +17,11 @@
 | [Gigamix の SC3 記事(2023)](https://gigamix.hatenablog.com/entry/devmsx/screen3-animation) | ページ切り替え、メガ ROM からの転送 | 64×48・30fps、2.25〜3MB の ROM の例。ずらしの記述は無い |
 | [msx.org の SC3 animations](https://www.msx.org/forum/msx-talk/development/sc3-animations) | パターンの先頭番地を切り替え(最大 63 枚) | ずらしの記述は無い |
 
+**Amiga(2026-12-26 に追加で調べた):** [A.D.A. の掲示板(2008)](https://ada.untergrund.net/?p=boardthread&id=442)に、走査線 1 本ごとに
+偶数の点と奇数の点を分けて出し、横の解像度を 2 倍に見せる手法がある(Unique の「multicolor」など)。1 枚の画面の中の工夫で、
+2 枚の絵を毎フレーム入れ替えるものではない。1 フレームおきに横ずらしの向きを入れ替える話が
+[Lemon Amiga のスレッド](https://www.lemonamiga.com/forum/viewtopic.php?t=18153)にあるようだが、本文は読めず(403)、検索結果の抜き書きだけで見た。
+
 読めなかったもの: Lemon64 の C64 のスレッド(403)、studiostyle の解説(404)、codebase64(別のサイトへ転送)、X の投稿・動画の中身。
 
 ## 作るときの注意

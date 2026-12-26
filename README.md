@@ -36,6 +36,7 @@ of two frames, close to what the eye sees. / 画像は openMSX の録画です�
 
 - [Overview](#overview)
 - [Features](#features)
+- [The half-dot shift](#the-half-dot-shift-sc3-pseudo-interlace)
 - [Quick start](#quick-start)
 - [Making the videos](#making-the-videos)
 - [Writing the script](#writing-the-script)
@@ -72,6 +73,23 @@ of two frames, close to what the eye sees. / 画像は openMSX の録画です�
 - **The builder checks the script:** missing destinations, unreachable scenes, overlapping prompts, prompts past the end of a
   video, ROM size.
 - **An automatic play test** plays every scene in openMSX, right and wrong, and compares the route with the script.
+
+### The half-dot shift (SC3 pseudo-interlace)
+SCREEN 3 is light enough for full-screen video, but it only has 64 × 48 blocks. `sc3s` makes it look finer:
+
+1. For every frame the converter makes **two** SCREEN 3 pictures. The second one is meant to be seen half a block
+   (2 dots) further, both across and down.
+2. The player swaps them on every vertical blank, 60 times a second. Only three VDP registers change: R#4 (which picture),
+   R#23 (down) and R#27 (across). The left 8 dots are masked to hide the edge.
+3. The eye blends the two, so the blocks look like 128 × 96 cells. The converter chooses the colors of both pictures
+   **together**, so that the blend is close to the original and the difference in brightness (the flicker) stays small.
+
+The price is about 2.7 times the video data of plain SCREEN 3 (measured on one 20-second clip), and a slight flicker.
+
+Using it here was suggested by suzuki-black. **We do not claim it is new:** alternating two shifted pictures is known from the
+C64 (IFLI / MCI), Amiga demos have used a related trick that shifts pixels on alternate scanlines, and it may well have
+been done on MSX before. If you know an earlier example, please tell us and we will add it here.
+Notes and sources: [docs/調査_SC3ずらし表示.md](docs/調査_SC3ずらし表示.md) (Japanese).
 
 ### Quick start
 ```bash
@@ -364,6 +382,7 @@ sample are fictional. You are responsible for the rights to the videos you put i
 
 - [概要](#概要)
 - [特徴](#特徴)
+- [半ドットずらし](#半ドットずらしsc3-疑似インタレース)
 - [はじめかた](#はじめかた)
 - [動画の作り方](#動画の作り方)
 - [台本の書き方](#台本の書き方)
@@ -397,6 +416,22 @@ sample are fictional. You are responsible for the rights to the videos you put i
 - **エンドロール:** 半ドットずらしのまま、ハードウェアで 1 ドットずつ送ります。
 - **台本の誤りを、作るときに知らせます。** 無い行き先、行けない場面、重なった指示、動画の長さからはみ出す指示、ROM の大きさ。
 - **自動の通し試験:** openMSX で全部の場面を正解・失敗の両方で遊び、台本どおりに進むかを比べます。
+
+### 半ドットずらし(SC3 疑似インタレース)
+SCREEN 3 は全画面の動画を流せるほど軽い代わりに、64×48 ブロックしかありません。`sc3s` は、これを細かく見せます。
+
+1. 変換ツールが、1 コマにつき SCREEN 3 の絵を **2 枚**作ります。2 枚目は、縦横に半ブロック(2 ドット)ずらして見せる前提の絵です。
+2. 再生ツールが、垂直帰線のたびに(毎秒 60 回)2 枚を入れ替えます。書き換える VDP のレジスタは、R#4(どちらの絵か)・
+   R#23(縦のずらし)・R#27(横のずらし)の 3 つだけです。端が見えないように、左の 8 ドットは隠します。
+3. 目の中で 2 枚が混ざり、128×96 升に見えます。混ざった色が元の絵に近く、2 枚の明るさの差(ちらつき)が小さくなるように、
+   変換ツールが 2 枚の色を**いっしょに**決めます。
+
+その代わり、映像のデータは普通の SCREEN 3 の約 2.7 倍になり(20 秒の動画 1 本での実測)、画面が少しちらつきます。
+
+この表示は suzuki-black の提案で取り入れました。**新しい技法だと言うつもりはありません。** ずらした 2 枚を交互に出す方法は
+C64(IFLI / MCI)で知られていて、Amiga のデモにも、走査線 1 本おきに点をずらす近い手法があります。MSX でも、すでに誰かが
+やっているかもしれません。先の例をご存じでしたら、教えてください。ここに書き足します。
+調べたことと出典: [docs/調査_SC3ずらし表示.md](docs/調査_SC3ずらし表示.md)
 
 ### はじめかた
 ```bash
