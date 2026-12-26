@@ -367,6 +367,8 @@ In Japanese: [data format](docs/format.md) · [design of the interactive movie](
 ### License
 **MIT** © 2026 suzuki-black. See [LICENSE](LICENSE).
 
+The illustrations of the sample were generated with Microsoft Copilot, then edited and animated for the game.
+
 ### Disclaimer
 MSX and MSX turboR are trademarks of their respective owners; this project is not affiliated with them. The characters and places of the
 sample are fictional. You are responsible for the rights to the videos you put into your own games.
@@ -705,6 +707,8 @@ docs/          データの形式、測定、設計の覚え書き
 
 ### ライセンス
 **MIT** © 2026 suzuki-black。[LICENSE](LICENSE) を参照。
+
+見本のイラストは Microsoft Copilot で生成し、ゲームのために加工して動かしたものです。
 
 ### 免責
 MSX・MSX turboR は各権利者の商標で、このプロジェクトは各権利者と関係ありません。見本の人物と場所は架空のものです。
