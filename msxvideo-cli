@@ -1,0 +1,6 @@
+#!/bin/sh
+# msxvideo を .venv の Python で動かす(無ければ python3)
+here=$(cd "$(dirname "$0")" && pwd)
+py="$here/.venv/bin/python"
+[ -x "$py" ] || py=python3
+PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}" exec "$py" -m msxvideo "$@"

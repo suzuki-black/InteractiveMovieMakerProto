@@ -1,0 +1,4 @@
+# msxvideo pack --config pack.example.toml
+[pack]
+mapper = "ascii16"   # ascii16(4MB まで)または ascii16x(openMSX では 8MB まで)
+on_end = "stop"      # stop(最後のコマで止める)または loop(先頭からループ)

@@ -1,0 +1,109 @@
+# 実機で確かめるための短い版: タイトル → シーン 4 → シーン 6 → おわり
+#
+# 1MB の RAM カートリッジ(ESERAMair)に載るよう、1MB 以内の ASCII8 にする(カートリッジのスイッチは 8k)。
+# シーン 4 は動きと水の音が多く、シーン 6 はホロバが画面いっぱいに出るので、速さと音を確かめるのに使う。
+# 中身は game.toml のシーン 4・6 の写し。あちらを直したら、こちらも直す。
+
+[game]
+mode = "sc3s"
+fps = 20
+audio_rate = 11025
+lives = 3
+first = "title"
+gameover = "gameover"
+difficulty = "normal"
+mapper = "ascii8"
+
+[difficulty.easy]
+window = 1.5
+prompt = "show"
+[difficulty.normal]
+window = 1.0
+prompt = "show"
+[difficulty.hard]
+window = 0.6
+prompt = "hide"
+
+[node.title]
+placeholder = 4.0
+loop = true
+start = "s04"
+
+[node.s04]
+placeholder = 18.0
+keep = ["511", "345", "631", "222", "322", "033"]   # 上着・箱・カニ・壁・門・水
+miss = "s04_miss"
+next = "s06"
+[[node.s04.cue]]
+at = 2.5
+window = 1.1
+press = "down"
+pos = [128, 150]
+[[node.s04.cue]]
+at = 5.9
+window = 1.1
+press = "left"
+pos = [56, 90]
+[[node.s04.cue]]
+at = 9.2
+window = 1.1
+press = "button"
+pos = [128, 96]
+[[node.s04.cue]]
+at = 12.6
+window = 1.1
+press = "up"
+pos = [128, 40]
+[[node.s04.cue]]
+at = 16.0
+window = 1.1
+press = "right"
+pos = [200, 90]
+
+[node.s04_miss]
+placeholder = 3.5
+next = "@retry"
+
+[node.s06]
+placeholder = 18.0
+keep = ["511", "345", "444", "334", "113", "433"]   # 上着・箱・ホロバの羽 2 色と顔・板
+miss = "s06_miss"
+next = "ending"
+[[node.s06.cue]]
+at = 2.5
+window = 1.0
+press = "left"
+pos = [56, 90]
+[[node.s06.cue]]
+at = 5.9
+window = 1.0
+press = "down"
+pos = [128, 150]
+[[node.s06.cue]]
+at = 9.2
+window = 1.0
+press = "right"
+pos = [200, 90]
+[[node.s06.cue]]
+at = 12.6
+window = 1.0
+press = "button"
+pos = [128, 96]
+[[node.s06.cue]]
+at = 16.0
+window = 1.0
+press = "up"
+pos = [128, 40]
+
+[node.s06_miss]
+placeholder = 3.5
+keep = ["511", "654", "666", "013", "034", "222"]   # 上着・肌・白・空・川・崖
+next = "@retry"
+
+[node.gameover]
+placeholder = 3.0
+next = "title"
+
+[node.ending]
+placeholder = 3.0
+next = "title"

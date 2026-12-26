@@ -1,0 +1,88 @@
+# 試作の台本: タイトル → 2 シーン → エンディング。動画は clips/<名前>.mp4 を置くと差し替わる(無ければ仮の動画)
+[game]
+mode = "sc4"
+fps = 12
+lives = 3
+first = "title"
+gameover = "gameover"
+difficulty = "normal"
+
+[difficulty.easy]
+window = 1.5
+prompt = "show"
+[difficulty.normal]
+window = 1.0
+prompt = "show"
+[difficulty.hard]
+window = 0.6
+prompt = "hide"
+
+[node.title]
+placeholder = 4.0
+loop = true
+start = "intro"
+
+[node.intro]
+placeholder = 4.0
+skip = true
+next = "s01"
+
+[node.s01]
+placeholder = 10.0
+miss = "s01_miss"
+next = "s02"
+[[node.s01.cue]]
+at = 2.5
+press = "right"
+pos = [200, 90]
+[[node.s01.cue]]
+at = 5.0
+press = "up"
+pos = [128, 40]
+[[node.s01.cue]]
+at = 7.5
+press = "button"
+pos = [128, 96]
+
+[node.s01_miss]
+placeholder = 3.0
+next = "@retry"
+
+[node.s02]
+placeholder = 10.0
+miss = "s02_miss"
+next = "ending"
+[[node.s02.cue]]
+at = 2.5
+press = "left"
+pos = [56, 90]
+[[node.s02.cue]]
+at = 5.0
+window = 0.8
+press = "down"
+also = ["button"]
+pos = [128, 150]
+[[node.s02.cue]]
+at = 7.5
+window = 0.8
+press = "right"
+pos = [200, 90]
+miss = "s02_missb"
+
+[node.s02_miss]
+placeholder = 3.0
+next = "@retry"
+
+[node.s02_missb]
+placeholder = 3.0
+next = "@retry"
+
+[node.gameover]
+placeholder = 4.0
+skip = true
+next = "title"
+
+[node.ending]
+placeholder = 6.0
+skip = true
+next = "title"

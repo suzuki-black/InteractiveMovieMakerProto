@@ -1,0 +1,419 @@
+# 本編の台本: OP → タイトル → 導入 → 10 シーン → エンディング
+#
+# 動画は clips/<場面の名前>.mp4 を置くと差し替わる(無ければ、名前と秒数を書いた仮の動画)。
+# placeholder は仮の動画の長さ(秒)。本物を置いたら使われない。
+# 指示の at(出す時刻・秒)、window(受付時間・秒)、pos(矢印の中心・ドット)は、本物の動画に合わせて直す。
+# window は normal のときの値。easy は 1.5 倍、hard は 0.6 倍になる。先のシーンほど短くしてある。
+
+[game]
+mode = "sc3s"
+fps = 20
+audio_rate = 11025
+lives = 3
+first = "op"
+gameover = "gameover"
+difficulty = "normal"
+
+[difficulty.easy]
+window = 1.5
+prompt = "show"
+[difficulty.normal]
+window = 1.0
+prompt = "show"
+[difficulty.hard]
+window = 0.6
+prompt = "hide"
+
+[node.op]
+placeholder = 20.0
+skip = true
+next = "title"
+
+[node.title]
+placeholder = 8.0
+loop = true
+start = "intro"
+
+[node.intro]
+placeholder = 15.0
+keep = ["511", "345", "232", "122"]      # 上着・箱・ズボン・親方の前掛け
+skip = true
+next = "s01"
+
+# ---- シーン 1 ----
+[node.s01]
+placeholder = 18.0
+miss = "s01_miss"
+next = "s02"
+[[node.s01.cue]]
+at = 2.5
+window = 1.25
+press = "right"
+pos = [200, 90]
+[[node.s01.cue]]
+at = 7.0
+window = 1.25
+press = "up"
+pos = [128, 40]
+[[node.s01.cue]]
+at = 11.5
+window = 1.25
+press = "button"
+pos = [128, 96]
+[[node.s01.cue]]
+at = 16.0
+window = 1.25
+press = "left"
+pos = [56, 90]
+
+[node.s01_miss]
+placeholder = 3.5
+next = "@retry"
+
+# ---- シーン 2 ----
+[node.s02]
+placeholder = 18.0
+miss = "s02_miss"
+next = "s03"
+[[node.s02.cue]]
+at = 2.5
+window = 1.2
+press = "left"
+pos = [56, 90]
+[[node.s02.cue]]
+at = 7.0
+window = 1.2
+press = "button"
+pos = [128, 96]
+[[node.s02.cue]]
+at = 11.5
+window = 1.2
+press = "right"
+pos = [200, 90]
+[[node.s02.cue]]
+at = 16.0
+window = 1.2
+press = "down"
+pos = [128, 150]
+
+[node.s02_miss]
+placeholder = 3.5
+next = "@retry"
+
+# ---- シーン 3 ----
+[node.s03]
+placeholder = 18.0
+miss = "s03_miss"
+next = "s04"
+[[node.s03.cue]]
+at = 2.5
+window = 1.15
+press = "up"
+pos = [128, 40]
+[[node.s03.cue]]
+at = 7.0
+window = 1.15
+press = "right"
+pos = [200, 90]
+[[node.s03.cue]]
+at = 11.5
+window = 1.15
+press = "left"
+pos = [56, 90]
+[[node.s03.cue]]
+at = 16.0
+window = 1.15
+press = "button"
+pos = [128, 96]
+
+[node.s03_miss]
+placeholder = 3.5
+next = "@retry"
+
+# ---- シーン 4 ----
+[node.s04]
+placeholder = 18.0
+keep = ["511", "345", "631", "222", "322", "033"]   # 上着・箱・カニ・壁・門・水
+miss = "s04_miss"
+next = "s05"
+[[node.s04.cue]]
+at = 2.5
+window = 1.1
+press = "down"
+pos = [128, 150]
+[[node.s04.cue]]
+at = 5.9
+window = 1.1
+press = "left"
+pos = [56, 90]
+[[node.s04.cue]]
+at = 9.2
+window = 1.1
+press = "button"
+pos = [128, 96]
+[[node.s04.cue]]
+at = 12.6
+window = 1.1
+press = "up"
+pos = [128, 40]
+[[node.s04.cue]]
+at = 16.0
+window = 1.1
+press = "right"
+pos = [200, 90]
+
+[node.s04_miss]
+placeholder = 3.5
+next = "@retry"
+
+# ---- シーン 5 ----
+[node.s05]
+placeholder = 18.0
+keep = ["511", "345", "434", "333", "242"]          # 上着・箱・花・床・つると葉
+miss = "s05_miss"
+next = "s06"
+[[node.s05.cue]]
+at = 2.5
+window = 1.05
+press = "button"
+pos = [128, 96]
+[[node.s05.cue]]
+at = 5.9
+window = 1.05
+press = "right"
+pos = [200, 90]
+[[node.s05.cue]]
+at = 9.2
+window = 1.05
+press = "up"
+pos = [128, 40]
+[[node.s05.cue]]
+at = 12.6
+window = 1.05
+press = "left"
+pos = [56, 90]
+[[node.s05.cue]]
+at = 16.0
+window = 1.05
+press = "down"
+pos = [128, 150]
+
+[node.s05_miss]
+placeholder = 3.5
+keep = ["511", "654", "666", "124", "242", "211"]   # 上着・肌・白・空・つる・髪
+next = "@retry"
+
+# ---- シーン 6 ----
+[node.s06]
+placeholder = 18.0
+keep = ["511", "345", "444", "334", "113", "433"]   # 上着・箱・ホロバの羽 2 色と顔・板
+miss = "s06_miss"
+next = "s07"
+[[node.s06.cue]]
+at = 2.5
+window = 1.0
+press = "left"
+pos = [56, 90]
+[[node.s06.cue]]
+at = 5.9
+window = 1.0
+press = "down"
+pos = [128, 150]
+[[node.s06.cue]]
+at = 9.2
+window = 1.0
+press = "right"
+pos = [200, 90]
+[[node.s06.cue]]
+at = 12.6
+window = 1.0
+press = "button"
+pos = [128, 96]
+[[node.s06.cue]]
+at = 16.0
+window = 1.0
+press = "up"
+pos = [128, 40]
+
+[node.s06_miss]
+placeholder = 3.5
+keep = ["511", "654", "666", "013", "034", "222"]   # 上着・肌・白・空・川・崖
+next = "@retry"
+
+# ---- シーン 7 ----
+[node.s07]
+placeholder = 18.0
+keep = ["511", "345", "322", "432", "532", "421", "776"]   # 上着・箱・甲板・帆柱・木箱・靴・光
+miss = "s07_miss"
+next = "s08"
+[[node.s07.cue]]
+at = 2.5
+window = 0.95
+press = "right"
+pos = [200, 90]
+[[node.s07.cue]]
+at = 5.9
+window = 0.95
+press = "left"
+pos = [56, 90]
+[[node.s07.cue]]
+at = 9.2
+window = 0.95
+press = "up"
+pos = [128, 40]
+[[node.s07.cue]]
+at = 12.6
+window = 0.95
+press = "button"
+pos = [128, 96]
+[[node.s07.cue]]
+at = 16.0
+window = 0.95
+press = "down"
+pos = [128, 150]
+
+[node.s07_miss]
+placeholder = 3.5
+keep = ["511", "654", "666", "432", "112", "211"]   # 上着・肌・白・樽・壁・髪
+next = "@retry"
+
+# ---- シーン 8 ----
+[node.s08]
+placeholder = 18.0
+keep = ["511", "345", "034", "023", "432", "333", "242"]   # 上着・箱・海・波・木・岩・舟
+miss = "s08_miss"
+next = "s09"
+[[node.s08.cue]]
+at = 2.5
+window = 0.9
+press = "up"
+pos = [128, 40]
+[[node.s08.cue]]
+at = 5.2
+window = 0.9
+press = "button"
+pos = [128, 96]
+[[node.s08.cue]]
+at = 7.9
+window = 0.9
+press = "left"
+pos = [56, 90]
+[[node.s08.cue]]
+at = 10.6
+window = 0.9
+press = "down"
+pos = [128, 150]
+[[node.s08.cue]]
+at = 13.3
+window = 0.9
+press = "right"
+pos = [200, 90]
+[[node.s08.cue]]
+at = 16.0
+window = 0.9
+press = "button"
+pos = [128, 96]
+
+[node.s08_miss]
+placeholder = 3.5
+keep = ["511", "345", "034", "432", "242", "654"]
+next = "@retry"
+
+# ---- シーン 9 ----
+[node.s09]
+placeholder = 18.0
+keep = ["511", "345", "444", "334", "532", "232", "123", "234", "012"]   # 上着・箱・羽・羽の継ぎ布・歯車・ズボン・壁 3 色
+miss = "s09_miss"
+next = "s10"
+[[node.s09.cue]]
+at = 2.5
+window = 0.85
+press = "down"
+pos = [128, 150]
+[[node.s09.cue]]
+at = 5.2
+window = 0.85
+press = "right"
+pos = [200, 90]
+[[node.s09.cue]]
+at = 7.9
+window = 0.85
+press = "button"
+pos = [128, 96]
+[[node.s09.cue]]
+at = 10.6
+window = 0.85
+press = "left"
+pos = [56, 90]
+[[node.s09.cue]]
+at = 13.3
+window = 0.85
+press = "up"
+pos = [128, 40]
+[[node.s09.cue]]
+at = 16.0
+window = 0.85
+press = "right"
+pos = [200, 90]
+
+[node.s09_miss]
+placeholder = 3.5
+keep = ["511", "654", "555", "444", "123"]
+next = "@retry"
+
+# ---- シーン 10 ----
+[node.s10]
+placeholder = 18.0
+keep = ["511", "345", "444", "334", "776", "024", "233", "333", "232", "421"]   # 上着・箱・羽・継ぎ布・光・空・壁・床・ズボン・靴
+miss = "s10_miss"
+next = "ending"
+[[node.s10.cue]]
+at = 2.5
+window = 0.8
+press = "left"
+pos = [56, 90]
+[[node.s10.cue]]
+at = 5.2
+window = 0.8
+press = "up"
+pos = [128, 40]
+[[node.s10.cue]]
+at = 7.9
+window = 0.8
+press = "right"
+pos = [200, 90]
+[[node.s10.cue]]
+at = 10.6
+window = 0.8
+press = "button"
+pos = [128, 96]
+[[node.s10.cue]]
+at = 13.3
+window = 0.8
+press = "down"
+pos = [128, 150]
+[[node.s10.cue]]
+at = 16.0
+window = 0.8
+press = "button"
+pos = [128, 96]
+
+[node.s10_miss]
+placeholder = 3.5
+keep = ["511", "345", "776", "002", "112"]
+next = "@retry"
+
+# ---- 終わり ----
+[node.gameover]
+placeholder = 6.0
+skip = true
+next = "title"
+
+[node.ending]                 # 動画ではなく、文字と絵を送るエンドロール(roll/ending.txt)
+roll = "ending.txt"
+music = "ending.m4a"
+speed = 30                    # 1 秒に送るドット数
+hold = 5.0                    # 送り終わってから止まっている秒数
+keep = ["511", "444", "334", "232"]  # 絵に必ず使う色(上着の赤・ホロバの灰色・ズボンの緑)
+skip = true
+next = "title"

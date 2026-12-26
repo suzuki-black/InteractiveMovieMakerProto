@@ -1,0 +1,83 @@
+; 『岬の灯』のエンドロール。1 行 = 画面の 1 行(書き方は README と msxvideo/roll.py)
+; 絵と曲は tools/anim_ending.py が作る。役割の書き方は作者のほかのゲームにそろえた
+@light.png
+
+
+THE LIGHT IS BACK
+THE SHIP IS SAFE
+
+
+
+@moon.png
+
+
+THE GIANT SHADOW
+ONLY WANTED
+THE MOON
+
+
+
+# STAFF
+
+
+# ORIGINAL CONCEPT
+# DIRECTION
+
+SUZUKI-BLACK
+
+
+# STORY / PROGRAM
+# ANIMATION
+# MUSIC / SOUND
+
+CLAUDE CODE
+ANTHROPIC CLAUDE
+
+
+# ILLUSTRATIONS
+
+MICROSOFT
+COPILOT
+
+
+
+@morning.png
+
+
+
+# TOOLS
+
+PYTHON / FFMPEG
+PASMO / OPENMSX
+
+
+# MADE WITH
+
+INTERACTIVE
+MOVIE MAKER
+
+
+# SPECIAL THANKS
+
+MSX TURBO R
+USERS
+
+
+
+@lamp.png
+
+
+THANK YOU
+FOR PLAYING
+
+MIT LICENSE
+(C) 2026
+SUZUKI-BLACK
+
+
+
+## THE END
+
+
+
+

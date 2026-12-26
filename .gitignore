@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+build/
+dist/
+player/build/
+*.rom
+.DS_Store
+# 手もとだけに置くもの(公開しない)
+.claude/
+backup/
+samples/
+docs/資料台帳.md
+docs/spec.md
+docs/調査_LDゲームと特許.md
