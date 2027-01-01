@@ -17,6 +17,8 @@
 ;  openMSX で測ると R800 のほうが速かった(SC5 の元動画で、飛ばしたコマ 12 → 0。docs/性能.md)。
 ;  長い同じ値の並びは VDP の HMMV(FILL)に塗らせて、CPU の書き込みを減らす。
 ;
+;  高圧縮のクリップ(unpack.asm)では、命令列を先に RAM へ戻してから描く。
+;
 ;  命令の表は msxvideo/codec.py と docs/format.md と同じ。
 ; ============================================================================
 
@@ -152,10 +154,15 @@ start:
 	inc	hl
 	ld	(cfg_period), de
 	ld	a, (hl)
+	ld	b, a
 	and	01h
 	ld	(cfg_loop), a
+	ld	a, b
+	rrca
+	call	pack_setup		; bit1-2 映像の圧縮、bit3 音声 2 ビット
 
 	call	screen_init
+	call	ram_page0
 
 	ld	hl, 0
 	ld	(st_skips), hl
@@ -173,13 +180,17 @@ start:
 ;  再生
 ; ============================================================================
 play:
-	call	pcm_start
 	ld	de, 0
 	ld	(v_chunk), de
 	call	set_vbank
 	ld	hl, 0FFFFh
 	ld	(v_frame), hl
 	ld	(st_drawn), hl
+	ld	(a_frame), hl		; 音はまだ始まっていない
+	ld	a, (v_pack)
+	or	a
+	jp	nz, p_play		; 高圧縮のクリップ(unpack.asm)
+	call	pcm_start
 	ld	hl, 8000h
 v_record:
 	ld	a, (g_ev)		; 場面が変わる(ゲームのときだけ)
@@ -207,6 +218,8 @@ v_rec_ok:
 	inc	hl
 	ld	(st_frames), hl
 	ld	hl, (v_ptr)
+	ld	a, (hl)			; 飛ばしたときは別の記録になっている
+	ld	(v_flags), a
 v_decode:
 	inc	hl			; フラグ
 	inc	hl			; 映像の長さ
@@ -227,11 +240,11 @@ v_skip_audio:
 	ld	d, (hl)
 	inc	hl
 	bit	7, d
-	jr	nz, v_record		; 無音(データ無し)
+	jp	nz, v_record		; 無音(データ無し)
 	srl	d			; 2 サンプルで 1 バイト
 	rr	e
 	add	hl, de
-	jr	v_record
+	jp	v_record
 
 play_end:
 	ld	a, (g_active)
@@ -582,6 +595,8 @@ d_ctl:
 	jp	z, d_rep4		; C2h
 	cp	86h
 	jr	z, d_fill		; C3h
+	cp	8Ch
+	jp	c, d_addr2		; C4h・C5h
 					; FFh = END: VDP の塗りが終わるのを待ってから返る
 					; (次のコマが、まだ塗っている所へ書くと、後から塗りつぶされる)
 d_end_wait:
@@ -680,6 +695,38 @@ d_addr:					; 1100000a llllllll hhhhhhhh。A = 80h + 2a
 	out	(99h), a		; 書き込みの番地
 	jp	decode
 
+d_addr2:				; C4h d: 前に飛んだ番地 + d へ / C5h l h: 番地 h:l へ(高圧縮のときだけ使う。64KB まで)
+	cp	88h
+	ld	a, (hl)
+	inc	hl
+	jr	nz, da_abs
+	ld	de, (u_addr)
+	add	a, e
+	ld	e, a
+	jr	nc, da_set
+	inc	d
+	jr	da_set
+da_abs:
+	ld	e, a
+	ld	d, (hl)
+	inc	hl
+da_set:
+	ld	(u_addr), de
+	ld	a, d
+	rlca
+	rlca
+	and	03h
+	out	(99h), a
+	ld	a, 8Eh
+	out	(99h), a		; R#14
+	ld	a, e
+	out	(99h), a
+	ld	a, d
+	and	3Fh
+	or	40h
+	out	(99h), a
+	jp	decode
+
 d_rep4:					; 11000010 l h p0 p1 p2 p3: 4 バイトの並びを (h:l)+1 回
 	ld	e, (hl)
 	inc	hl
@@ -767,6 +814,7 @@ rd_tail_jp:
 
 	include	"pcm.asm"
 	include	"screen.asm"
+	include	"unpack.asm"
 
 main_end:
 	if	main_end > 0CE00h
@@ -784,12 +832,16 @@ OUTI_CHAIN:
 	outi
 	endm
 	ret
+	org	0D040h			; 音声の 2 ビット圧縮を戻す表(下位 40h〜7Fh。1 枚目)
+	include	"adpcm2_delta.asm"
 	org	0D100h
 OUT_CHAIN:
 	rept	16
 	out	(98h), a
 	endm
 	ret
+	org	0D140h			; 2 枚目
+	include	"adpcm2_next.asm"
 
 	org	0D200h
 	include	"game.asm"

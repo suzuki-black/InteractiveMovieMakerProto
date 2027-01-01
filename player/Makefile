@@ -5,7 +5,7 @@ PASMO ?= pasmo
 
 all: build/player.bin
 
-build/main.bin: src/main.asm src/pcm.asm src/adpcm_table.asm src/screen.asm src/game.asm
+build/main.bin: src/main.asm src/pcm.asm src/adpcm_table.asm src/adpcm2_delta.asm src/adpcm2_next.asm src/unpack.asm src/screen.asm src/game.asm
 	@mkdir -p build
 	cd src && $(PASMO) --bin main.asm ../build/main.bin ../build/main.sym
 

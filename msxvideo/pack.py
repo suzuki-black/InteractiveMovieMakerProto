@@ -79,7 +79,7 @@ def run(args) -> int:
     for i in range(nch):
         index[container.HEADER_SIZE + i * container.ENTRY_SIZE] = (2 + i) & 0xFF
     e = idx["ext"]["offset"]
-    index[e + 38] = 1 if on_end == "loop" else 0
+    index[e + 38] = index[e + 38] & 0xFE | (1 if on_end == "loop" else 0)
     index[e + 39] = mapper_id
     if len(index) > BANK:
         raise SystemExit("目次が 16KB を超えています")

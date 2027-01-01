@@ -5,8 +5,10 @@
   フラグ    bit0 KEY  … このコマはキーフレーム(前のコマを使わない)
             bit1 MORE … このコマはまだ続く(次の記録が続き)
             bit2 CONT … この記録は前の記録の続き(コマの頭ではない)
+            bit3 SEG  … 高圧縮(lz.py): 戻した命令列を RAM の次の区画の頭から置く
   音声の長さ bit15 = 1 なら無音(データ無し)で、下位 15 ビットがサンプル数
             bit15 = 0 ならサンプル数(偶数)で、その半分のバイト数の 4 ビット圧縮(adpcm.py)が続く
+            (2 ビット圧縮のときも「バイト数 × 2」を書く。サンプル数はその 2 倍)
 """
 from __future__ import annotations
 
@@ -18,10 +20,12 @@ from .codec import OP_END, split_commands
 F_KEY = 0x01
 F_MORE = 0x02
 F_CONT = 0x04
+F_SEG = 0x08
 CHUNK_END = 0xFF
 
 MAGIC = b"MSXV"
 VERSION = 2                # 2: 音声を 4 ビット圧縮にした
+VERSION_PACKED = 3         # 3: 映像の高圧縮か、音声の 2 ビット圧縮を使っている(使わなければ 2 のまま)
 HEADER_SIZE = 22
 ENTRY_SIZE = 13
 EXT_TAG = b"PLY1"
@@ -92,6 +96,14 @@ class ChunkWriter:
             c.data += audio
             c.audio_bytes += 2 + len(audio)
         c.video_bytes += 3 + len(video)
+
+    def put_packed(self, frame_no: int, flags: int, video: bytes, nsamples: int, audio: bytes | None):
+        """縮めた記録を詰める(途中では分けられないので、入らなければ次のチャンクへ)"""
+        if not self.fits(video, len(audio or b"")):
+            self.new_chunk()
+            if not self.fits(video, len(audio or b"")):
+                raise ValueError(f"コマ {frame_no} の記録が 1 チャンクに入りません")
+        self._put(flags, video, nsamples, audio, frame_no)
 
     def put_frame(self, frame_no: int, key: bool, video: bytes, nsamples: int, audio: bytes | None):
         """1 コマを詰める。今のチャンクに入らないときは呼ぶ側が新しいチャンクを始めてから呼ぶ。
@@ -164,10 +176,12 @@ def _split_lit(cmd: bytes, room: int):
 
 def build_index(*, mode_id: int, width: int, height: int, fps: int, frames: int, rate: int,
                 bits: int, keyint: int, chunks: list[Chunk], first_bank: int,
-                palette_vdp: bytes, period256: int, loop: bool = False, mapper: int = 0) -> bytes:
+                palette_vdp: bytes, period256: int, loop: bool = False, mapper: int = 0, pack: int = 0) -> bytes:
+    """pack: 映像の高圧縮の種類(0 なし / 1 lz / 2 lzh)。bits = 2 なら音声が 2 ビット"""
+    kind = pack | (4 if bits == 2 else 0)
     out = bytearray()
     out += MAGIC
-    out += struct.pack("<BBHHHIHBBH", VERSION, mode_id, width, height, fps, frames,
+    out += struct.pack("<BBHHHIHBBH", VERSION_PACKED if kind else VERSION, mode_id, width, height, fps, frames,
                        rate & 0xFFFF, bits, keyint, len(chunks))
     assert len(out) == HEADER_SIZE
     for i, c in enumerate(chunks):
@@ -175,7 +189,7 @@ def build_index(*, mode_id: int, width: int, height: int, fps: int, frames: int,
                            c.frame_count, c.audio_bytes, c.video_bytes)
     ext = bytearray(EXT_TAG)
     ext += palette_vdp
-    ext += struct.pack("<HBB", period256, 1 if loop else 0, mapper)
+    ext += struct.pack("<HBB", period256, (1 if loop else 0) | kind << 1, mapper)
     assert len(ext) == EXT_SIZE
     out += ext
     return bytes(out)
@@ -185,8 +199,8 @@ def parse_index(data: bytes) -> dict:
     if data[:4] != MAGIC:
         raise ValueError("index.bin ではありません(MSXV が無い)")
     (ver, mode, w, h, fps, frames, rate, bits, keyint, n) = struct.unpack_from("<BBHHHIHBBH", data, 4)
-    if ver != VERSION:
-        raise ValueError(f"index.bin の形式がバージョン {ver} です(いまは {VERSION})。convert をやり直してください")
+    if ver not in (VERSION, VERSION_PACKED):
+        raise ValueError(f"index.bin の形式がバージョン {ver} です(読めるのは {VERSION} と {VERSION_PACKED})。convert をやり直してください")
     table = []
     for i in range(n):
         bank, off, sf, fc, ab, vb = struct.unpack_from("<BHIHHH", data, HEADER_SIZE + i * ENTRY_SIZE)
@@ -197,7 +211,7 @@ def parse_index(data: bytes) -> dict:
     if data[e:e + 4] == EXT_TAG:
         period256, flags, mapper = struct.unpack_from("<HBB", data, e + 36)
         ext = dict(offset=e, palette=data[e + 4:e + 36], period256=period256, loop=bool(flags & 1),
-                   mapper=mapper)
+                   mapper=mapper, kind=flags >> 1 & 7)
     return dict(version=ver, mode=mode, width=w, height=h, fps=fps, frames=frames, rate=rate,
                 bits=bits, keyint=keyint, chunks=table, ext=ext)
 

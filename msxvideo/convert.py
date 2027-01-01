@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import adpcm, codec, container, modes, palette, video_io
+from . import adpcm, codec, container, lz, modes, palette, video_io
 
 TIMER_HZ = 3579545 / 14          # システムタイマ(E6h/E7h)の 1 秒あたりのカウント
 PCM_TICK_HZ = 3579545 / 227.5    # PCM の D/A が値を出す刻み(15.7kHz)
@@ -65,10 +65,12 @@ def run(args) -> int:
     if info["video"]["fps"] and fps > info["video"]["fps"] + 0.01:
         warnings.append(f"--fps {fps} は入力({info['video']['fps']:.3f}fps)より高いので、同じコマが続きます")
     keyint = int(args.keyframe_interval)
-    if not 1 <= keyint <= 255:
-        raise SystemExit("--keyframe-interval は 1〜255 にしてください")
-    if args.audio_bits != 4:
-        raise SystemExit("--audio-bits は 4 だけです(4 ビット圧縮で入れて、8 ビットに戻して鳴らす。docs/format.md)")
+    if not 0 <= keyint <= 255:
+        raise SystemExit("--keyframe-interval は 0〜255 にしてください(0 = 最初のコマだけ)")
+    bits = args.audio_bits
+    if bits not in (2, 4):
+        raise SystemExit("--audio-bits は 4 か 2 です(圧縮で入れて、8 ビットに戻して鳴らす。docs/format.md)")
+    kind = lz.KINDS[getattr(args, "pack", "none")]
     chunk_max = int(args.chunk_max)
     if chunk_max > 16384:
         raise SystemExit("--chunk-max は 16384(1 バンク)以下にしてください")
@@ -113,12 +115,14 @@ def run(args) -> int:
     if abs(rate - args.audio_rate) > 0.5:
         warnings.append(f"--audio-rate {args.audio_rate} を {rate:.1f}Hz にしました"
                         f"(システムタイマの刻み {period256 / 256:.3f} カウントごと)")
-    bounds = [2 * round(i * rate / fps / 2) for i in range(n + 1)]      # 2 サンプルで 1 バイトなので偶数にそろえる
     has_audio = info["audio"] is not None and not args.no_audio
+    bits = bits if has_audio else 4                                     # 無音のときは数えるだけ
+    unit = 8 // bits                                                    # 1 バイトのサンプル数にそろえる
+    bounds = [unit * round(i * rate / fps / unit) for i in range(n + 1)]
     if has_audio:
         wav = video_io.read_audio(src, round(rate))[:bounds[-1]]
         wav = np.concatenate([wav, np.full(bounds[-1] - len(wav), 128.0)])
-        pcm = adpcm.pack(adpcm.encode(wav))
+        pcm = adpcm.pack(adpcm.encode(wav, bits), bits)
     else:
         pcm = None
         if info["audio"] is None:
@@ -134,12 +138,23 @@ def run(args) -> int:
     est = []
     kinds = []
     vsizes = []
+    raw, sounds = [], []
     for i in range(n):
-        ns = bounds[i + 1] - bounds[i]
-        a = pcm[bounds[i] // 2:bounds[i + 1] // 2] if pcm is not None else None
+        a = pcm[bounds[i] // unit:bounds[i + 1] // unit] if pcm is not None else None
+        ns = bounds[i + 1] - bounds[i] if a is None else 2 * len(a)     # 記録の「音声の長さ」
         alen = len(a) if a is not None else 0
+        if kind:                       # 高圧縮: 全部のコマを並べてから、まとめて縮める
+            key = i == 0 or (keyint > 0 and i % keyint == 0)
+            stream = codec.encode_frame(None if key else prev, segs[i], key, rep4, fill_bpl, near=True)
+            raw.append((key, stream))
+            sounds.append((ns, a))
+            prev = segs[i]
+            est.append(codec.estimate_us(stream))
+            kinds.append(key)
+            vsizes.append(len(stream))
+            continue
         # チャンクの頭は必ずキーフレーム(大きすぎて分けたコマの続きで始まるチャンクを除く)
-        key = (cw.cur is None) or (len(cw.cur.data) == 0 and align_key) or (i - last_key >= keyint)
+        key = (cw.cur is None) or (len(cw.cur.data) == 0 and align_key) or (keyint > 0 and i - last_key >= keyint)
         stream = codec.encode_frame(None if key else prev, segs[i], key, rep4, fill_bpl)
         if not cw.fits(stream, alen):
             if cw.cur is None or len(cw.cur.data) > 0:
@@ -154,6 +169,10 @@ def run(args) -> int:
         est.append(codec.estimate_us(stream) + ns * COST_SAMPLE_US)
         kinds.append(key)
         vsizes.append(len(stream))
+    late, late_draw = [], []
+    if kind:
+        late = lz.lateness(lz.write_chunks(cw, raw, sounds, kind), est, fps)
+        late_draw = lz.lateness([0.0] * len(est), est, fps)
     cw.finish()
     chunks = cw.chunks
     for fno in cw.split_frames:
@@ -164,9 +183,9 @@ def run(args) -> int:
         assert len(c.data) <= chunk_max, (i, len(c.data))
         (out / f"chunk_{i:03d}.bin").write_bytes(bytes(c.data))
     index = container.build_index(
-        mode_id=mode_id, width=pw, height=ph, fps=fps, frames=n, rate=round(rate), bits=4,
+        mode_id=mode_id, width=pw, height=ph, fps=fps, frames=n, rate=round(rate), bits=bits,
         keyint=keyint, chunks=chunks, first_bank=2, palette_vdp=modes.palette_to_vdp(pal9),
-        period256=period256)
+        period256=period256, pack=kind)
     if len(index) > 16384:
         raise SystemExit(f"目次が 16KB を超えます(チャンク {len(chunks)} 個)。--chunk-max か --fps を見直してください")
     (out / "index.bin").write_bytes(index)
@@ -186,7 +205,7 @@ def run(args) -> int:
 
     snr = ""
     if pcm is not None:
-        if dec["audio"] != adpcm.decode(pcm):
+        if dec["audio"] != adpcm.decode(pcm, bits):
             warnings.append("逆変換の音声が、変換した音声と食い違います")
         err = float(((np.frombuffer(dec["audio"], np.uint8) - wav) ** 2).mean())
         power = float(((wav - 128) ** 2).mean())
@@ -209,6 +228,12 @@ def run(args) -> int:
     if banks > ASCII16_MAX_BANKS:
         warnings.append(f"バンク数 {banks} が ASCII16 の上限 {ASCII16_MAX_BANKS}(4MB)を超えます。"
                         f"--mapper ascii16x を使うか、--mode を軽く(sc3/sc4)するか、--fps を下げてください")
+    # 圧縮を戻さなくても遅れるコマ(最初の全面の描き直しなど)は、圧縮のせいではないので数えない
+    too_late = [i for i, (t, u) in enumerate(zip(late, late_draw)) if t > frame_us * 1.5 and t - u > frame_us / 2]
+    if too_late:
+        worst = max(too_late, key=late.__getitem__)
+        warnings.append(f"圧縮を戻すのが間に合わず、絵が音から遅れる見積りのコマが {len(too_late)} 個あります(最大 {late[worst] / 1000:.0f}ms、"
+                        f"コマ {worst})。" + ("--pack lz にするか、" if kind == 2 else "") + "--fps を下げるか、--pack none にしてください")
     if over_full:
         warnings.append(f"再生の見積りが 1 コマの時間({frame_us / 1000:.0f}ms)を超えるコマが {len(over_full)} 個あります"
                         f"(コマ落ちします)。--fps を下げると減ります")
@@ -221,8 +246,11 @@ def run(args) -> int:
         f"フレームレート  : {fps}fps",
         f"総フレーム数    : {n}(キーフレーム {len(key_sizes)}、差分 {len(diff_sizes)})",
         f"キーフレーム間隔: {keyint}",
-        f"PCM             : {rate:.1f}Hz 4bit 圧縮 モノラル{'(無音)' if pcm is None else ''}"
+        f"PCM             : {rate:.1f}Hz {bits}bit 圧縮 モノラル{'(無音)' if pcm is None else ''}"
         f"  総サンプル {bounds[-1]}{snr}",
+        *([f"映像の高圧縮    : {args.pack}  命令列 {sum(vsizes)} → {sum(c.video_bytes for c in chunks)} バイト"
+           f"({sum(c.video_bytes for c in chunks) / sum(vsizes):.2f} 倍)",
+           f"描き終わりの遅れ: 見積りの最大 {max(late) / 1000:.0f}ms(圧縮を戻す時間を含む。1 コマ半 {frame_us / 667:.0f}ms を超えるコマ {len(too_late)})"] if kind else []),
         f"総サイズ        : {total} バイト(目次 {len(index)} + チャンク {total - len(index)})",
         f"分割数          : {len(chunks)} チャンク(1 チャンク最大 {chunk_max} バイト、"
         f"最大 {max(len(c.data) for c in chunks)})",
@@ -266,7 +294,9 @@ def decode_dir(d: Path) -> dict:
     seg_layout = [(a, len(b)) for a, b in modes.ENCODERS[mode_name](
         np.zeros((mode.height, mode.width, 3), dtype=np.uint8), pal_rgb)]
     vram = bytearray(0x20000)
-    vaddr = 0
+    vaddr, near = 0, [0]
+    kind, bits = idx["ext"]["kind"] & 3, idx["bits"]
+    unpacker = lz.Unpacker(kind) if kind else None
     frames, segs_out = [], []
     audio = bytearray()
     silent = 0
@@ -276,7 +306,9 @@ def decode_dir(d: Path) -> dict:
         for flags, video, ns, a in container.iter_records(data):
             if not (flags & container.F_CONT) and pending is not None:
                 raise ValueError("続きの記録が来ていない")
-            vaddr = codec.apply_frame(vram, video, vaddr, mode.bitmap_bytes_per_line)
+            if unpacker:
+                video = unpacker.record(flags, video)
+            vaddr = codec.apply_frame(vram, video, vaddr, mode.bitmap_bytes_per_line, near)
             if a is not None:
                 audio += a
             else:
@@ -290,4 +322,4 @@ def decode_dir(d: Path) -> dict:
             frames.append(modes.DECODERS[mode_name](list(zip([x[0] for x in seg_layout], s)), pal_rgb))
     if audio and silent:
         raise ValueError("音声のデータと無音の記録が混ざっている")
-    return dict(index=idx, frames=frames, segs=segs_out, audio=adpcm.decode(audio) if audio else None)
+    return dict(index=idx, frames=frames, segs=segs_out, audio=adpcm.decode(audio, bits) if audio else None)

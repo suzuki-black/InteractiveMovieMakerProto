@@ -40,14 +40,14 @@ proc at_sync {} {
     set shots [lrange $shots 1 end]
   }
 }
-debug set_bp $::env(MV_SYNC_BP) {} at_sync
+foreach bp $::env(MV_SYNC_BP) { debug set_bp $bp {} at_sync }
 
 proc tick {} {
   global log t0 out
   set now [machine_info time]
   set m [p16 0xE000]
   if {$t0 < 0} {
-    if {$m == 0xA55A} {
+    if {$m == 0xA55A && [p16 0xE004] != 65535} {      ;# 音が始まった(高圧縮では、最初のコマを戻してから始まる)
       set t0 $now
       puts $log "start $now"
       if {$::env(MV_RECORD) == 1} {

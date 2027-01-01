@@ -42,7 +42,7 @@ def play(rom: Path, out: Path, keys, stop: int, limit: float, ram: int, tag: str
     work = Path(tempfile.mkdtemp(prefix="msxgame_omsx_", dir=work_root))
     machine, env = make_env(work, ram, tag)
     env.update(MG_OUT=str(out.resolve()), MG_STOP=str(stop), MG_LIMIT=str(limit), MG_RECORD="1" if record else "0",
-               MG_SYNC=hex(symbol("fs_body")),
+               MG_SYNC=f"{symbol('fs_body')} {symbol('p_sync')}",
                MG_KEYS=" ".join(f"{v}:{t}:{KEY[k][0]}:{KEY[k][1]}:{n}" for v, t, k, n in keys))
     try:
         with open(out / "stdout.txt", "w") as f:

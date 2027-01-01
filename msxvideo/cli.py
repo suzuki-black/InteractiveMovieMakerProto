@@ -18,9 +18,11 @@ def main(argv=None) -> int:
                    help="--size の枠への合わせ方(keep=縦横比を保つ、stretch=引き伸ばす)")
     c.add_argument("--fps", type=int, default=6)
     c.add_argument("--audio-rate", type=int, default=11025)
-    c.add_argument("--audio-bits", type=int, default=4)
+    c.add_argument("--audio-bits", type=int, default=4, choices=[2, 4], help="音声の圧縮(2 = 大きさが半分。雑音が増える)")
+    c.add_argument("--pack", choices=["none", "lz", "lzh"], default="none",
+                   help="映像の高圧縮(画質は同じ。lz=軽い、lzh=いちばん縮む)。展開の時間が要るので、動きの多い動画ではコマが遅れることがある")
     c.add_argument("--no-audio", action="store_true", help="音声を入れない(無音として扱う)")
-    c.add_argument("--keyframe-interval", type=int, default=24)
+    c.add_argument("--keyframe-interval", type=int, default=24, help="コマ数(0 = 最初だけ。--pack では 0 がいちばん縮むが、遅れたときに飛ばして追いつけない)")
     c.add_argument("--chunk-max", type=int, default=16384)
     c.add_argument("--chunk-align", choices=["keyframe", "frame"], default="keyframe",
                    help="チャンクの境界(keyframe=必ずキーフレームから始める〔指示書どおり〕、"

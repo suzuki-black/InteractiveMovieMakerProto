@@ -25,6 +25,9 @@
 ;    いまの音・行・上位下位のどちらかは、書き換えた即値で持つ(pp_pred・pp_row・pp_sel)。
 ;    クリップの頭と、先頭へ戻ったときに初めの値(80h・0)へ戻す(adpcm_reset)。
 ;
+;  2 ビットの圧縮(a_two = 1)では 1 バイトに 4 サンプル(上位が先)。表は別の 2 枚(D040h・D140h)で、
+;  「行 × 16」の代わりに「40h + 行 × 4」を持つ。取り出し方だけが違うので、pp_sel の飛び先を順に替える。
+;
 ;  1 サンプルの手間を減らすため(8kHz では 1 秒に 8000 回通る。Z80 モードだと時間の 3〜4 割を食った)、
 ;  記録の終わりは「HL' が終わりの番地になったか」を、書き換えた即値との比較で見る(pp_end_lo / pp_end_hi)。
 ;  無音の記録・鳴り終わった後は、out (A4h),a を jr $+2 に書き換えて出さない(pp_out)。
@@ -73,7 +76,8 @@ pp_row:
 	or	0			; ★書き換える: いまの行 × 16
 	push	hl
 	ld	l, a
-	ld	h, ADPCM_DELTA / 256
+pp_tab:
+	ld	h, ADPCM_DELTA / 256	; ★書き換える: 2 ビットなら ADPCM2_DELTA のページ
 pp_pred:
 	ld	a, 80h			; ★書き換える: いまの音
 	add	a, (hl)
@@ -103,12 +107,50 @@ pp_ret:
 	ex	af, af'
 	ret
 
+; ---- 2 ビットの 4 つの番 ----
+pp_q0:
+	ld	a, pp_q1 - pp_high
+	ld	(pp_sel + 1), a
+	ld	a, (hl)
+	rlca
+	rlca
+	jr	pp_code2
+pp_q1:
+	ld	a, pp_q2 - pp_high
+	ld	(pp_sel + 1), a
+	ld	a, (hl)
+	rrca
+	rrca
+	rrca
+	rrca
+	jr	pp_code2
+pp_q2:
+	ld	a, pp_q3 - pp_high
+	ld	(pp_sel + 1), a
+	ld	a, (hl)
+	rrca
+	rrca
+	jr	pp_code2
+pp_q3:
+	ld	a, pp_q0 - pp_high
+	ld	(pp_sel + 1), a
+	ld	a, (hl)
+	inc	hl
+pp_code2:
+	and	03h
+	jp	pp_row
+	if	pp_q3 - pp_high > 127
+	.error	"pp_sel の飛び先が遠すぎる"
+	endif
+
 ; ゲームのとき(pp_hook の飛び先をここへ書き換える)。game_tick は垂直帰線(4ms 以上)を見つければよいので、
 ; 毎回は呼ばず、音声の番地で 8 バイト(16 サンプル)のうち 2 バイトのときだけ呼ぶ(11025Hz で 1.5ms ごと)。
 ; 1 回の見回りで 4 個までまとめて進んでも飛び越さない。毎回呼ぶと描くのが約 3% 遅くなった
+;(2 ビットでは 1 バイトが 4 サンプルなので、4 バイトのうち 2 バイトのとき)
 pp_game:
 	ld	a, l
-	and	06h
+pp_every:
+	and	06h			; ★書き換える: 2 ビットなら 02h
 	call	z, game_tick
 	exx
 	ex	af, af'
@@ -145,6 +187,8 @@ anr_loop:
 	ld	de, (a_frame)		; 新しいコマの音声に入った
 	inc	de
 	ld	(a_frame), de
+	ld	a, 1
+	ld	(u_due), a		; 高圧縮を戻している途中なら、描く側へ譲る(unpack.asm)
 anr_counted:
 	bit	7, b
 	jr	nz, anr_silent
@@ -210,11 +254,27 @@ anr_end:
 
 ; ---- 圧縮を戻す状態を初めの値にする(A だけ壊す)----
 adpcm_reset:
-	xor	a
-	ld	(pp_sel + 1), a
-	ld	(pp_row + 1), a
 	ld	a, 80h
 	ld	(pp_pred + 1), a
+	ld	a, (a_two)
+	or	a
+	jr	nz, ar_two
+	ld	(pp_sel + 1), a
+	ld	(pp_row + 1), a
+	ld	a, ADPCM_DELTA / 256
+	ld	(pp_tab + 1), a
+	ld	a, 06h
+	ld	(pp_every + 1), a
+	ret
+ar_two:
+	ld	a, pp_q0 - pp_high
+	ld	(pp_sel + 1), a
+	ld	a, 40h
+	ld	(pp_row + 1), a
+	ld	a, ADPCM2_DELTA / 256
+	ld	(pp_tab + 1), a
+	ld	a, 02h
+	ld	(pp_every + 1), a
 	ret
 
 ; ---- out (A4h),a を jr $+2 に書き換え、D/A を中心(80h)にする ----

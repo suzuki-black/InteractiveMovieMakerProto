@@ -160,7 +160,7 @@ class AdpcmTest(unittest.TestCase):
     def test_player_table(self):
         """再生ツールの表が adpcm.py と同じ"""
         from msxvideo import adpcm
-        self.assertEqual(adpcm.ASM.read_text(encoding="utf-8"), adpcm.asm_table())
+        self.assertEqual((adpcm.ASM / "adpcm_table.asm").read_text(encoding="utf-8"), adpcm.asm_table())
 
 
 class PaletteTest(unittest.TestCase):

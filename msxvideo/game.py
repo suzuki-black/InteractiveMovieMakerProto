@@ -16,11 +16,11 @@ import tomllib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from . import adpcm, container, convert, font, modes, pack, palette, placeholder, roll, video_io
+from . import adpcm, codec, container, convert, font, lz, modes, pack, palette, placeholder, roll, video_io
 
 TICK_HZ = 3579545 * 6 / 1368 / 262        # 垂直帰線の回数(59.92Hz)
 MAGIC = b"MSXG"
-VERSION = 1
+VERSION, VERSION_PACKED = 1, 2             # 2 = 高圧縮のクリップがある
 HEADER_SIZE = 32
 CLIP_SIZE, NODE_SIZE, CUE_SIZE = 48, 16, 12
 MAX_CUES = 32                             # 1 つの場面の指示(スプライトの表と RAM の写しの大きさ)
@@ -31,8 +31,10 @@ ICONS = {"up": 1, "down": 2, "left": 3, "right": 4, "button": 5}
 # 映像 1 秒の見積り(KB、12fps のとき)。sc4: イラストの見本の実測(docs/性能.md 1.2)。sc3s: シーン 1 の樽の 5 秒の実測(20fps で 11.1KB)
 VIDEO_KB_S = {"sc4": 13.2, "sc3s": 6.6}
 PROMPT_COLOR = (7, 7, 1)                  # 矢印の色(パレット 15 番)
-GAME_KEYS = {"mode", "fps", "audio_rate", "lives", "first", "gameover", "difficulty", "mapper", "grace"}
-NODE_KEYS = {"clip", "placeholder", "next", "start", "miss", "loop", "skip", "checkpoint", "cue", "keep", "roll", "speed", "music", "hold"}
+GAME_KEYS = {"mode", "fps", "audio_rate", "lives", "first", "gameover", "difficulty", "mapper", "grace", "pack", "audio_bits"}
+NODE_KEYS = {"clip", "placeholder", "next", "start", "miss", "loop", "skip", "checkpoint", "cue", "keep", "roll", "speed", "music", "hold",
+             "pack", "audio_bits", "audio_rate"}
+PACK_KEYS = ("pack", "audio_bits", "audio_rate")      # [game] が全体の値、[node.…] に書けばその場面だけ
 CUE_KEYS = {"at", "window", "press", "also", "pos", "ok", "miss"}
 
 
@@ -53,7 +55,8 @@ def load(path: Path) -> dict:
         raise ScriptError(f"{path}: 書き方の誤り: {e}")
     err: list[str] = []
     g = {"mode": "sc4", "fps": 12, "audio_rate": 11025, "lives": 3, "gameover": None,
-         "difficulty": "normal", "mapper": "ascii16x", "grace": 0.0}
+         "difficulty": "normal", "mapper": "ascii16x", "grace": 0.0,
+         "pack": "none", "audio_bits": 4}
     g.update(doc.get("game", {}))
     nodes = doc.get("node", {})
     for k in set(g) - GAME_KEYS:
@@ -66,6 +69,17 @@ def load(path: Path) -> dict:
         err.append(f"difficulty は {' / '.join(LEVELS)} です")
     if g["mapper"] not in pack.MAPPERS:
         err.append("mapper は ascii8 / ascii16 / ascii16x です")
+    def packing(where, d):
+        """圧縮の選び方(書いていなければ全体の値)"""
+        p = {k: d.get(k, g[k]) for k in PACK_KEYS}
+        if p["pack"] not in lz.KINDS:
+            err.append(f"{where}: pack は {' / '.join(lz.KINDS)} です")
+        if p["audio_bits"] not in (2, 4):
+            err.append(f"{where}: audio_bits は 4 か 2 です")
+        if type(p["audio_rate"]) is not int or not 4000 <= p["audio_rate"] <= 15700:
+            err.append(f"{where}: audio_rate は 4000〜15700(Hz)です")
+        return p
+    packing("[game]", {})
     if not 1 <= g["lives"] <= 5:
         err.append("lives は 1〜5 です")
     if not 1 <= len(nodes) <= 250:
@@ -97,8 +111,12 @@ def load(path: Path) -> dict:
     first = g.get("first", names[0] if names else None)
     dest("[game] first", first, retry=False)
     out_nodes = []
+    clip_pack: dict[str, tuple] = {}
     for n, d in nodes.items():
         w = f"[node.{n}]"
+        how = packing(w, d)
+        if clip_pack.setdefault(d.get("clip", n), how) != how:
+            err.append(f"{w}: 同じ動画を使う場面では、pack・audio_bits・audio_rate をそろえてください")
         for k in set(d) - NODE_KEYS:
             err.append(f"{w} に知らない項目 {k}")
         cues = []
@@ -154,7 +172,7 @@ def load(path: Path) -> dict:
         if not (isinstance(keep, list) and len(keep) <= 10 and len(set(map(str, keep))) == len(keep)
                 and all(isinstance(c, str) and re.fullmatch("[0-7]{3}", c) and c not in ("000", "%d%d%d" % PROMPT_COLOR) for c in keep)):
             err.append(f"{w}: keep は、必ず残す色を \"511\" のように R・G・B(0〜7)で書いた並びです(10 色まで、重なりなし。黒と矢印の色は書けません)")
-        out_nodes.append(dict(name=n, keep=keep, clip=d.get("clip", n), roll=credit,
+        out_nodes.append(dict(name=n, keep=keep, packing=how, clip=d.get("clip", n), roll=credit,
                               seconds=credit.seconds if credit else float(d.get("placeholder", 5.0)), flags=flags,
                               cues=cues, end=dest(f"{w} next", d.get("next"), n),
                               start=dest(f"{w} start", d.get("start"), n, retry=False), miss=miss))
@@ -177,16 +195,23 @@ def load(path: Path) -> dict:
     return dict(game=g, levels=level, nodes=out_nodes, first=names.index(first), gameover=over)
 
 
+def _how(c) -> str:
+    """報告に出す圧縮の種類"""
+    names = {v: k for k, v in lz.KINDS.items()}
+    return f"  圧縮 {names[c['kind'] & 3]}・音 {2 if c['kind'] & 4 else 4} ビット {c['how']['audio_rate']}Hz" if c["kind"] else ""
+
+
 def _convert_roll(name, credit, out: Path, g, keep):
     """エンドロールを作る。材料が前と同じなら何もしない。"""
     out.mkdir(parents=True, exist_ok=True)
     key = json.dumps([g["fps"], g["audio_rate"], credit.digest(), keep,
-                      [hashlib.sha256(Path(m.__file__).read_bytes()).hexdigest() for m in (roll, font, modes, palette, container, adpcm, convert)]])
+                      {k: g[k] for k in PACK_KEYS},
+                      [hashlib.sha256(Path(m.__file__).read_bytes()).hexdigest() for m in (roll, codec, lz, font, modes, palette, container, adpcm, convert)]])
     stamp = out / "source.json"
     if stamp.exists() and stamp.read_text() == key:
         return name, False
     stamp.unlink(missing_ok=True)
-    roll.build(credit, out, g["fps"], g["audio_rate"], [tuple(map(int, c)) for c in keep])
+    roll.build(credit, out, g["fps"], g["audio_rate"], [tuple(map(int, c)) for c in keep], g["pack"], g["audio_bits"])
     stamp.write_text(key)
     return name, True
 
@@ -201,8 +226,8 @@ def _convert_one(job):
     out.mkdir(parents=True, exist_ok=True)
     params = dict(mode=g["mode"], align="frame", fps=g["fps"], rate=g["audio_rate"], color=PROMPT_COLOR,
                   code=[hashlib.sha256(Path(m.__file__).read_bytes()).hexdigest()
-                        for m in (convert, container, modes, placeholder, adpcm, video_io, __import__("msxvideo.codec", fromlist=["x"]),
-                                  __import__("msxvideo.palette", fromlist=["x"]))])
+                        for m in (convert, container, modes, placeholder, adpcm, video_io, codec, palette, lz)],
+                  pack=g["pack"], bits=g["audio_bits"])
     params["src"] = f"placeholder {name} {seconds}" if fake else hashlib.sha256(Path(src).read_bytes()).hexdigest()
     if keep:
         params["keep"] = keep
@@ -215,8 +240,8 @@ def _convert_one(job):
         src = out / "placeholder.mp4"
         placeholder.make(src, name, seconds, g["fps"])
     args = argparse.Namespace(
-        input=str(src), mode=g["mode"], size=None, fit="keep", fps=g["fps"], audio_rate=g["audio_rate"], audio_bits=4,
-        no_audio=False, keyframe_interval=min(255, round(2 * g["fps"])), chunk_max=16384, chunk_align="frame", palette="auto",
+        input=str(src), mode=g["mode"], size=None, fit="keep", fps=g["fps"], audio_rate=g["audio_rate"], audio_bits=g["audio_bits"],
+        no_audio=False, pack=g["pack"], keyframe_interval=0 if g["pack"] != "none" else min(255, round(2 * g["fps"])), chunk_max=16384, chunk_align="frame", palette="auto",
         no_fill=False, max_frames=0, no_preview=True, out=str(out), reserve_color=PROMPT_COLOR,
         keep_colors=[tuple(map(int, c)) for c in keep])
     with contextlib.redirect_stdout(io.StringIO()):
@@ -229,8 +254,8 @@ def build_table(sc: dict, clips: list[dict]) -> bytes:
     cid = {c["name"]: i for i, c in enumerate(clips)}
     ct, nt, qt = bytearray(), bytearray(), bytearray()
     for c in clips:
-        ct += struct.pack("<HHHHHB5x", c["bank"], c["chunks"], c["frames"], min(c["ticks"], 0xFFFF),
-                          c["period"], sc["game"]["fps"]) + c["palette"]
+        ct += struct.pack("<HHHHHBB4x", c["bank"], c["chunks"], c["frames"], min(c["ticks"], 0xFFFF),
+                          c["period"], sc["game"]["fps"], c["kind"]) + c["palette"]
     for n in sc["nodes"]:
         credit = n["roll"]
         nt += struct.pack("<BBHBBBBBH5x", cid[n["clip"]], n["flags"], len(qt) // CUE_SIZE, len(n["cues"]),
@@ -244,7 +269,7 @@ def build_table(sc: dict, clips: list[dict]) -> bytes:
     o3 = o2 + len(nt)
     o4 = o3 + len(qt)
     g = sc["game"]
-    head = MAGIC + struct.pack("<BBBBBBBBHHHHBB3B", VERSION, modes.MODE_IDS[g["mode"]], sc["first"], len(sc["nodes"]),
+    head = MAGIC + struct.pack("<BBBBBBBBHHHHBB3B", VERSION_PACKED if any(c["kind"] for c in clips) else VERSION, modes.MODE_IDS[g["mode"]], sc["first"], len(sc["nodes"]),
                                len(clips), g["lives"], sc["gameover"], LEVELS.index(g["difficulty"]),
                                o1, o2, o3, o4, len(pats) // 32, 0,
                                *[1 if sc["levels"][l]["prompt"] == "show" else 0 for l in LEVELS])
@@ -270,6 +295,7 @@ def run(args) -> int:
     for n in sc["nodes"]:
         if n["keep"]:
             keep.setdefault(n["clip"], n["keep"])
+    packing = {n["clip"]: n["packing"] for n in sc["nodes"]}
     rolls = {n["clip"]: n["roll"] for n in sc["nodes"] if n["roll"]}
     if len(secs) < len({(n["clip"], bool(n["roll"])) for n in sc["nodes"]}):
         raise ScriptError("roll の場面の名前を、ほかの場面の clip に使えません")
@@ -278,7 +304,7 @@ def run(args) -> int:
         if Path(c).name != c:
             raise ScriptError(f"clip = {c}: フォルダの区切りは使えません")
         src = rolls.get(c, path.parent / "clips" / f"{c}.mp4")
-        jobs.append((src if c in rolls else str(src) if src.exists() else None, str(build / c), s, c, g, keep.get(c, [])))
+        jobs.append((src if c in rolls else str(src) if src.exists() else None, str(build / c), s, c, {**g, **packing[c]}, keep.get(c, [])))
     with ProcessPoolExecutor(max_workers=4) as ex:
         done = dict(ex.map(_convert_one, jobs))
 
@@ -291,7 +317,8 @@ def run(args) -> int:
         n = len(idx["chunks"])
         clips.append(dict(name=c, roll=c in rolls, bank=2 + len(body), chunks=n, frames=idx["frames"], fake=src is None,
                           seconds=idx["frames"] / idx["fps"], ticks=ticks(idx["frames"] / idx["fps"]),
-                          period=idx["ext"]["period256"], palette=idx["ext"]["palette"], new=done[c]))
+                          period=idx["ext"]["period256"], palette=idx["ext"]["palette"], new=done[c],
+                          kind=idx["ext"]["kind"], how=packing[c], bytes=sum((Path(out) / f"chunk_{i:03d}.bin").stat().st_size for i in range(n))))
         body += [(Path(out) / f"chunk_{i:03d}.bin").read_bytes() for i in range(n)]
     byname = {c["name"]: c for c in clips}
     err = []
@@ -330,7 +357,12 @@ def run(args) -> int:
                          f"{'(上限を超える)' if est > max_banks * 16 else ''}。動きの激しい動画ではもっと増える")
     for c in clips:
         lines.append(f"  {c['name']:12} {c['seconds']:6.2f} 秒  バンク {c['bank']:3d}〜 {c['chunks']:3d} 個"
-                     f"  {'エンドロール' if c['roll'] else '仮の動画' if c['fake'] else '本物'}{'' if c['new'] else '(前の変換を使い回し)'}")
+                     f"  {'エンドロール' if c['roll'] else '仮の動画' if c['fake'] else '本物'}{_how(c)}  {c['bytes'] // 1024}KB{'' if c['new'] else '(前の変換を使い回し)'}")
+    for (_, d, *_), c in zip(jobs, clips):
+        rep = Path(d) / "report.txt"
+        if c["kind"] & 3 and rep.exists():
+            slow = [l.strip()[2:] for l in rep.read_text(encoding="utf-8").splitlines() if "圧縮を戻すのが間に合わず" in l]
+            lines += [f"  警告 {c['name']}: {l.replace('--pack ', 'pack = ').replace('--fps', 'fps')}" for l in slow]
     text = "\n".join(lines) + "\n"
     out.with_suffix(".report.txt").write_text(text, encoding="utf-8")
     print(text)

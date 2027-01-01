@@ -86,6 +86,7 @@ game_start:
 	ld	(hl), 0
 	ldir
 	call	screen_init
+	call	ram_page0
 	ld	hl, VARS
 	ld	de, VARS + 1
 	ld	bc, 17h
@@ -294,7 +295,11 @@ ge_nolives:
 	inc	hl
 	ld	d, (hl)
 	ld	(cfg_period), de
-	ld	de, 7
+	inc	hl
+	inc	hl
+	ld	a, (hl)			; 圧縮の種類
+	call	pack_setup
+	ld	de, 5
 	add	hl, de
 	xor	a			; パレット(画面は消えている)
 	ld	e, 16

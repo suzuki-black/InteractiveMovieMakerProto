@@ -1,6 +1,6 @@
 # game_check.tcl — tools/game_check.py が使う openMSX のスクリプト。直接は使わない
 #   MG_OUT 出力先 / MG_KEYS 「場面に入った回数:刻み:行:ビット:押す長さ」の並び / MG_STOP 終わる条件(場面に入った回数)
-#   MG_LIMIT 上限の秒 / MG_RECORD 1 = 録画 / MG_SYNC fs_body の番地
+#   MG_LIMIT 上限の秒 / MG_RECORD 1 = 録画 / MG_SYNC fs_body と p_sync の番地
 set out $::env(MG_OUT)
 set log [open "$out/log.txt" w]
 set visit 0
@@ -57,7 +57,7 @@ proc arm {} {
     debug set_watchpoint write_mem 0xE071 {} on_result
     debug set_watchpoint write_mem 0xE061 {} on_ev
     debug set_watchpoint write_mem 0xE072 {} on_blank
-    debug set_bp $::env(MG_SYNC) {} on_sync
+    foreach bp $::env(MG_SYNC) { debug set_bp $bp {} on_sync }
     poll_r5
     return
   }

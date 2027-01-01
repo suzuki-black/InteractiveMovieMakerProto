@@ -65,14 +65,14 @@ def run_openmsx(rom: Path, out: Path, *, ram: int, dumps, shots, limit: float, a
         p.unlink()
     machine, env = make_env(work, ram, "_" + re.sub(r"\W", "", rom.stem))   # 並行して走らせても混ざらない名前
     sym = ROOT / "player" / "build" / "main.sym"
-    bp = None
+    bp = []                       # fs_body: ふつうの再生、p_sync: 高圧縮の再生
     for line in sym.read_text().splitlines():
-        m = re.match(r"fs_body\s+EQU\s+0?([0-9A-F]+)H", line)
+        m = re.match(r"(?:fs_body|p_sync)\s+EQU\s+0?([0-9A-F]+)H", line)
         if m:
-            bp = int(m.group(1), 16)
-    if bp is None:
+            bp.append(f"0x{int(m.group(1), 16):04x}")
+    if len(bp) != 2:
         raise SystemExit(f"{sym} に fs_body がありません(再生ツールをビルドしてください)")
-    env["MV_SYNC_BP"] = f"0x{bp:04x}"
+    env["MV_SYNC_BP"] = " ".join(bp)
     env.update(MV_OUT=str(out), MV_DUMPS=" ".join(map(str, sorted(dumps))),
                MV_SHOTS=" ".join(map(str, sorted(shots))), MV_LIMIT=str(limit),
                MV_AUDIO="1" if audio else "0", MV_THROTTLE=throttle, MV_RECORD="1" if record else "0")

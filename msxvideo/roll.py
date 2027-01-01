@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from . import adpcm, codec, container, convert, font, modes, palette, video_io
+from . import adpcm, codec, container, convert, font, lz, modes, palette, video_io
 
 TICK_HZ = 3579545 * 6 / 1368 / 262
 VIEW, RING = 192, 64                      # 画面の縦(ドット)、輪のブロックの行の数
@@ -122,7 +122,7 @@ def rings(r: Roll, a: np.ndarray, b: np.ndarray, frames: int, fps: int):
         yield [(modes.SC3_PGT, bufs[0].tobytes()), (modes.SC3S_PGT_B, bufs[1].tobytes())]
 
 
-def build(r: Roll, out: Path, fps: int, audio_rate: int, keep=()):
+def build(r: Roll, out: Path, fps: int, audio_rate: int, keep=(), pack: str = "none", audio_bits: int = 4):
     """index.bin と chunk_NNN.bin を書く(動画のクリップと同じ入れ物)"""
     for old in out.glob("chunk_*.bin"):
         old.unlink()
@@ -132,23 +132,34 @@ def build(r: Roll, out: Path, fps: int, audio_rate: int, keep=()):
     a, b = modes.solve_sc3s(r.strip, modes.palette_to_rgb(pal9))
     n = math.ceil(r.seconds * fps)
     period256, rate = convert.pcm_timing(audio_rate)
-    bounds = [2 * round(i * rate / fps / 2) for i in range(n + 1)]
+    kind, bits = lz.KINDS[pack], audio_bits if r.music else 4
+    unit = 8 // bits
+    bounds = [unit * round(i * rate / fps / unit) for i in range(n + 1)]
     pcm = None
     if r.music:
         wav = video_io.read_audio(r.music, round(rate))[:bounds[-1]]
-        pcm = adpcm.pack(adpcm.encode(np.concatenate([wav, np.full(bounds[-1] - len(wav), 128.0)])))
+        pcm = adpcm.pack(adpcm.encode(np.concatenate([wav, np.full(bounds[-1] - len(wav), 128.0)]), bits), bits)
     cw = container.ChunkWriter(16384)
     prev = None
+    raw, sounds = [], []
     for i, segs in enumerate(rings(r, a, b, n, fps)):
-        stream = codec.encode_frame(prev, segs, prev is None)
-        audio = pcm[bounds[i] // 2:bounds[i + 1] // 2] if pcm is not None else None
+        stream = codec.encode_frame(prev, segs, prev is None, near=kind > 0)
+        audio = pcm[bounds[i] // unit:bounds[i + 1] // unit] if pcm is not None else None
+        ns = bounds[i + 1] - bounds[i] if audio is None else 2 * len(audio)
+        if kind:
+            raw.append((prev is None, stream))
+            sounds.append((ns, audio))
+            prev = segs
+            continue
         if not cw.fits(stream, len(audio) if audio is not None else 0):
             cw.new_chunk()
-        cw.put_frame(i, prev is None, stream, bounds[i + 1] - bounds[i], audio)
+        cw.put_frame(i, prev is None, stream, ns, audio)
         prev = segs
+    if kind:
+        lz.write_chunks(cw, raw, sounds, kind)
     cw.finish()
     for i, c in enumerate(cw.chunks):
         (out / f"chunk_{i:03d}.bin").write_bytes(bytes(c.data))
     (out / "index.bin").write_bytes(container.build_index(
-        mode_id=modes.MODE_IDS["sc3s"], width=128, height=96, fps=fps, frames=n, rate=round(rate), bits=4, keyint=255,
-        chunks=cw.chunks, first_bank=2, palette_vdp=modes.palette_to_vdp(pal9), period256=period256))
+        mode_id=modes.MODE_IDS["sc3s"], width=128, height=96, fps=fps, frames=n, rate=round(rate), bits=bits, keyint=255,
+        chunks=cw.chunks, first_bank=2, palette_vdp=modes.palette_to_vdp(pal9), period256=period256, pack=kind))
