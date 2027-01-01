@@ -38,6 +38,7 @@ of two frames, close to what the eye sees. / 画像は openMSX の録画です�
 - [Features](#features)
 - [The half-dot shift](#the-half-dot-shift-sc3-pseudo-interlace)
 - [Quick start](#quick-start)
+- [Picture quality](#picture-quality)
 - [Step by step](#step-by-step)
 - [Making the videos](#making-the-videos)
 - [Writing the script](#writing-the-script)
@@ -94,6 +95,35 @@ Using it here was suggested by suzuki-black. **We do not claim it is new:** alte
 C64 (IFLI / MCI), Amiga demos have used a related trick that shifts pixels on alternate scanlines, and it may well have
 been done on MSX before. If you know an earlier example, please tell us and we will add it here.
 Notes and sources: [docs/調査_SC3ずらし表示.md](docs/調査_SC3ずらし表示.md) (Japanese).
+
+### Picture quality
+The same moment of the sample's introduction in every picture mode. The sizes are for these 3.5 seconds, sound included.
+
+<table>
+  <tr>
+    <td><img src="docs/media/quality_original.png" width="256" alt="The original video"><br><sub><b>Original</b> — the MP4, 640 × 480</sub></td>
+    <td><img src="docs/media/quality_sc3.png" width="256" alt="The same frame in sc3"><br><sub><b>sc3</b> — 24 fps, 29 KB. Coarse blocks; faces are lost</sub></td>
+    <td><img src="docs/media/quality_sc3s.png" width="256" alt="The same frame in sc3s"><br><sub><b>sc3s</b> — 20 fps, 41 KB. Soft, like a low-resolution picture; flickers slightly</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/quality_sc4.png" width="256" alt="The same frame in sc4"><br><sub><b>sc4</b> — 12 fps, 70 KB. Sharp; ragged edges where three colours meet</sub></td>
+    <td><img src="docs/media/quality_sc5.png" width="256" alt="The same frame in sc5"><br><sub><b>sc5</b> — 6 fps, 113 KB. Sharp and clean, 16 colours</sub></td>
+    <td><img src="docs/media/quality_sc12.png" width="256" alt="The same frame in sc12"><br><sub><b>sc12</b> — 2 fps, 128 KB. Closest to the original colours</sub></td>
+  </tr>
+</table>
+
+<img src="docs/media/quality_zoom.png" width="780" alt="The faces enlarged, in the original and in all five modes">
+
+<sub>Recorded in openMSX, not on real hardware; a real screen looks softer. `sc3s` is the average of two frames, close to what the eye sees.
+A still cannot show the price of the finer modes: `sc5` and `sc12` change the picture only 6 and 2 times a second.</sub>
+
+- **Games can use `sc3s` and `sc4`.** Choose `sc3s` for action and for long games: it moves smoothly and takes the least space.
+  Choose `sc4` when faces and small objects must be readable, or when flicker is not acceptable.
+- **`sc3`, `sc5` and `sc12`** are only for [converting a single video](#converting-a-single-video).
+
+**The stronger video compression does not change the picture.** The same `sc3s` frame, recorded with each setting: not one dot differs.
+
+<img src="docs/media/quality_pack.png" width="780" alt="The same frame with pack none, lz and lzh: identical pictures of 41, 28 and 27 KB">
 
 ### Quick start
 ```bash
@@ -387,6 +417,7 @@ shadow swallows the lights of the town one by one.
 
 Ten scenes, 50 prompts, 24 videos and an end roll. The story and the plan of each scene are in
 [docs/企画_物語と10シーン.md](docs/企画_物語と10シーン.md), the script in [games/main/game.toml](games/main/game.toml).
+To play it without building anything, get the ROM from [MisakiNoHi](https://github.com/suzuki-black/MisakiNoHi/releases).
 
 ```bash
 make game GAME=main
@@ -474,6 +505,7 @@ player/src/    the player (Z80/R800 assembly): video, PCM, unpacking, prompts, i
 games/demo/    the smallest example: a script without videos
 games/main/    the sample game: script, videos, end roll, and the artwork the videos are made from (ref/)
 tools/         anim_*.py (make the sample's videos), game_check.py and openmsx_check.py (tests in openMSX)
+experiments/   the first trial of the half-dot shift (not part of the tool)
 tests/         tests on the PC
 docs/          formats, measurements, design notes (Japanese)
 ```
@@ -487,7 +519,8 @@ In Japanese: [data format](docs/format.md) · [design of the interactive movie](
 - The full sample has been tested **in openMSX only**. The title and two of its scenes were played once on real hardware (FS-A1ST, ASCII8 ROM).
 - The stronger compression (`pack`, `audio_bits = 2`) has been tested in openMSX only, never on real hardware.
 - `sc3s` alternates two pictures 60 times a second, so **the screen flickers slightly**, and some video converters and capture devices
-  show horizontal stripes. If you are sensitive to flicker, use `sc4`.
+  show horizontal stripes. If you are sensitive to flicker, use `sc4`. **The sample also has bright flashes:** please do not play it if
+  you are sensitive to flashing light.
 - No difficulty menu, no pause, and no "choose an answer" scenes yet. Joystick input is written but untested.
 
 ### Credits
@@ -518,6 +551,7 @@ sample are fictional. You are responsible for the rights to the videos you put i
 - [特徴](#特徴)
 - [半ドットずらし](#半ドットずらしsc3-疑似インタレース)
 - [はじめかた](#はじめかた)
+- [画質の見比べ](#画質の見比べ)
 - [作る手順](#作る手順)
 - [動画の作り方](#動画の作り方)
 - [台本の書き方](#台本の書き方)
@@ -571,6 +605,35 @@ SCREEN 3 は全画面の動画を流せるほど軽い代わりに、64×48 ブ�
 C64(IFLI / MCI)で知られていて、Amiga のデモにも、走査線 1 本おきに点をずらす近い手法があります。MSX でも、すでに誰かが
 やっているかもしれません。先の例をご存じでしたら、教えてください。ここに書き足します。
 調べたことと出典: [docs/調査_SC3ずらし表示.md](docs/調査_SC3ずらし表示.md)
+
+### 画質の見比べ
+見本の導入の同じ瞬間を、5 つの画面で並べました。大きさは、この 3.5 秒の、音も入れた値です。
+
+<table>
+  <tr>
+    <td><img src="docs/media/quality_original.png" width="256" alt="元の動画"><br><sub><b>元の動画</b> — 640×480 の MP4</sub></td>
+    <td><img src="docs/media/quality_sc3.png" width="256" alt="同じコマの sc3"><br><sub><b>sc3</b> — 24fps、29KB。升が大きく、顔は分からない</sub></td>
+    <td><img src="docs/media/quality_sc3s.png" width="256" alt="同じコマの sc3s"><br><sub><b>sc3s</b> — 20fps、41KB。低い解像度の絵のようにやわらかい。少しちらつく</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/quality_sc4.png" width="256" alt="同じコマの sc4"><br><sub><b>sc4</b> — 12fps、70KB。くっきり。3 色が集まる所で縁が乱れる</sub></td>
+    <td><img src="docs/media/quality_sc5.png" width="256" alt="同じコマの sc5"><br><sub><b>sc5</b> — 6fps、113KB。くっきりして乱れもない。16 色</sub></td>
+    <td><img src="docs/media/quality_sc12.png" width="256" alt="同じコマの sc12"><br><sub><b>sc12</b> — 2fps、128KB。元の色にいちばん近い</sub></td>
+  </tr>
+</table>
+
+<img src="docs/media/quality_zoom.png" width="780" alt="顔のあたりを拡大した、元の動画と 5 つの画面">
+
+<sub>openMSX の録画です(実機ではありません。実機の画面は、もっとやわらかく見えます)。`sc3s` は、目で見た感じに近くなるよう 2 コマを平均しています。
+細かい画面の引き換えは、静止画では分かりません。`sc5` は 1 秒に 6 回、`sc12` は 2 回しか絵が変わりません。</sub>
+
+- **ゲームに使えるのは `sc3s` と `sc4`** です。動きの多い場面や長いゲームには `sc3s`。なめらかに動き、いちばん小さく収まります。
+  顔や小さな物をはっきり見せたいとき、ちらつきを避けたいときは `sc4` です。
+- **`sc3`・`sc5`・`sc12`** は、[動画 1 本だけを変換する](#動画-1-本だけを変換する)とき用です。
+
+**映像の強い圧縮では、画質は変わりません。** 同じ `sc3s` のコマを設定ごとに録画して比べたもので、違う点は 1 つもありません。
+
+<img src="docs/media/quality_pack.png" width="780" alt="pack が none・lz・lzh の同じコマ。絵は同じで、大きさは 41KB・28KB・27KB">
 
 ### はじめかた
 ```bash
@@ -860,6 +923,7 @@ SOMEBODY
 
 10 シーン、指示 50 個、動画 24 本とエンドロールです。話と場面の計画は [docs/企画_物語と10シーン.md](docs/企画_物語と10シーン.md)、
 台本は [games/main/game.toml](games/main/game.toml) にあります。
+遊ぶだけなら、できあがった ROM を [MisakiNoHi](https://github.com/suzuki-black/MisakiNoHi/releases) から入手できます。
 
 ```bash
 make game GAME=main
@@ -947,6 +1011,7 @@ player/src/    再生ツール(Z80/R800 アセンブリ): 映像、PCM、高圧�
 games/demo/    いちばん小さい例: 動画の無い台本
 games/main/    見本のゲーム: 台本、動画、エンドロール、動画の元になる絵(ref/)
 tools/         anim_*.py(見本の動画を作る)、game_check.py・openmsx_check.py(openMSX での試験)
+experiments/   半ドットずらしの最初の試作(ツールの一部ではない)
 tests/         PC での試験
 docs/          データの形式、測定、設計の覚え書き
 ```
@@ -960,7 +1025,7 @@ docs/          データの形式、測定、設計の覚え書き
 - 見本を通しで確かめたのは **openMSX だけ**です。実機(FS-A1ST、ASCII8 の ROM)では、タイトルと 2 つのシーンを 1 度遊びました。
 - 強い圧縮(`pack`・`audio_bits = 2`)は openMSX だけで確かめていて、実機ではまだ動かしていません。
 - `sc3s` は 2 枚を毎秒 60 回入れ替えるので、**画面が少しちらつきます**。変換機や録画の機械によっては、横じまが見えます。
-  ちらつきが苦手な方は `sc4` を使ってください。
+  ちらつきが苦手な方は `sc4` を使ってください。**見本には強く光る場面もあります。** 光の点滅に敏感な方は、遊ばないでください。
 - 難しさを選ぶ画面、一時停止、選択肢の場面はまだありません。ジョイスティックは作りましたが、確かめていません。
 
 ### クレジット
